@@ -1,0 +1,92 @@
+---
+import { clinic, whatsapp } from '../config/clinic';
+import { copy, treatmentIds, type Locale } from '../config/site';
+import { treatments } from '../content/treatments';
+const { locale } = Astro.props as { locale: Locale };
+const t = copy[locale];
+---
+<form id="enquiry" class="enquiry" data-destination={whatsapp} data-greeting={t.message.greeting}
+  data-closing={t.message.closing} data-invalid={t.form.invalidDate}>
+  <p id="enquiry-note">{t.enquiryNote}</p>
+  <div class="form-grid">
+    <label>{t.form.name}<input name="patient" required pattern=".*\S.*" maxlength="100" autocomplete="name" /></label>
+    <label>{t.form.treatment}<select name="treatment">
+      <option value="">{t.form.unsure}</option>
+      {treatmentIds.map(id => <option value={id}>{treatments[locale][id].name}</option>)}
+    </select></label>
+    <label>{t.form.date}<input type="date" name="date" required aria-describedby="date-error" /></label>
+    <label>{t.form.session}<select name="session" required>
+      <option value="">{t.form.chooseSession}</option>
+      {Object.entries(clinic.sessions).map(([key, session]) =>
+        <option value={key} data-days={session.days.join(',')}>{t.session[key as keyof typeof t.session]}</option>
+      )}
+    </select></label>
+  </div>
+  <p id="date-error" role="status"></p>
+  <div class="actions">
+    <button type="submit" class="button" disabled aria-describedby="enquiry-note">{t.whatsapp}</button>
+    <a class="button secondary" href={`tel:${clinic.telephone}`}>{t.call}</a>
+  </div>
+  <noscript><p>{t.form.noScript}</p></noscript>
+</form>
+
+<script>
+  const form = document.querySelector<HTMLFormElement>('#enquiry');
+  const date = form?.querySelector<HTMLInputElement>('[name="date"]');
+  const session = form?.querySelector<HTMLSelectElement>('[name="session"]');
+  const patient = form?.querySelector<HTMLInputElement>('[name="patient"]');
+  const treatment = form?.querySelector<HTMLSelectElement>('[name="treatment"]');
+  const submit = form?.querySelector<HTMLButtonElement>('button');
+  const error = document.querySelector('#date-error');
+
+  function clinicToday() {
+    const parts = new Intl.DateTimeFormat('en', {
+      timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit',
+    }).formatToParts(new Date());
+    return ['year', 'month', 'day'].map(part => parts.find(item => item.type === part)?.value).join('-');
+  }
+
+  if (form && date && session && patient && treatment && submit && error) {
+    const updateAvailability = () => {
+      date.min = clinicToday();
+      const weekday = new Date(date.value + 'T00:00:00Z').getUTCDay();
+      const validDate = !!date.value && date.value >= date.min && weekday !== 0;
+      const options = Array.from(session.options).slice(1);
+      for (const option of options) {
+        option.disabled = !!date.value && (!validDate || !option.dataset.days?.split(',').includes(String(weekday)));
+      }
+      if (session.selectedOptions[0]?.disabled) session.value = '';
+      const unavailable = !!date.value && (!validDate || options.every(option => option.disabled));
+      const message = unavailable ? form.dataset.invalid ?? '' : '';
+      date.setCustomValidity(message);
+      error.textContent = message;
+    };
+
+    updateAvailability();
+    date.addEventListener('input', updateAvailability);
+    date.addEventListener('focus', updateAvailability);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      updateAvailability();
+      if (!form.reportValidity()) return;
+
+      const locale = document.documentElement.lang;
+      const readableDate = new Intl.DateTimeFormat(locale === 'ta' ? 'ta-IN' : 'en-IN', {
+        dateStyle: 'long', timeZone: 'UTC',
+      }).format(new Date(date.value + 'T00:00:00Z'));
+      const fields = [
+        [patient, patient.value.trim()],
+        [treatment, treatment.selectedOptions[0]?.text],
+        [date, readableDate],
+        [session, session.selectedOptions[0]?.text],
+      ] as const;
+      const lines = fields.map(([field, value]) => {
+        const label = field.labels?.[0]?.firstChild?.textContent?.trim() ?? '';
+        return `${label}: ${value ?? ''}`;
+      });
+      const message = [form.dataset.greeting, '', ...lines, '', form.dataset.closing].join('\n');
+      window.location.assign(`${form.dataset.destination}?text=${encodeURIComponent(message)}`);
+    });
+    submit.disabled = false;
+  }
+</script>

@@ -1,0 +1,182 @@
+---
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import Site from '../../layouts/Site.astro';
+import Photo from '../../components/Photo.astro';
+import ContactDetails from '../../components/ContactDetails.astro';
+import Enquiry from '../../components/Enquiry.astro';
+import { clinic, whatsapp } from '../../config/clinic';
+import { copy, locales, pagePath, treatmentIds, treatmentPath, type Locale, type Page, type TreatmentId } from '../../config/site';
+import { treatments } from '../../content/treatments';
+
+export function getStaticPaths() {
+  return locales.flatMap(locale => [
+    ...Object.entries(pagePath).map(([page, slug]) => ({
+      params: { locale, slug: slug || undefined }, props: { page: page as Page },
+    })),
+    ...treatmentIds.map(id => ({
+      params: { locale, slug: treatmentPath(id) }, props: { page: 'treatment' as const, id },
+    })),
+  ]);
+}
+
+const { page, id } = Astro.props as { page: Page | 'treatment'; id?: TreatmentId };
+const locale = Astro.params.locale as Locale;
+const slug = Astro.params.slug ?? '';
+const t = copy[locale];
+const therapy = id ? treatments[locale][id] : undefined;
+const name = page === 'treatment' ? therapy?.name ?? t.pages.treatments : t.pages[page];
+const title = page === 'home' ? `${t.name} | ${locale === 'en' ? 'Madipakkam, Chennai' : 'மடிப்பாக்கம், சென்னை'}` : `${name} | ${t.name}`;
+const description = {
+  home: t.intro, about: t.aboutIntro, treatments: t.treatmentsIntro, gallery: t.galleryIntro,
+  faqs: t.faq[0][1], contact: t.enquiryNote + ' ' + clinic.address[locale].at(-2),
+  privacy: t.privacy[0], disclaimer: t.safety,
+  treatment: therapy ? `${therapy.name} · ${therapy.label} · ${clinic.address[locale].at(-2)}` : t.treatmentsIntro,
+}[page];
+const url = (path: string) => getRelativeLocaleUrl(locale, path);
+const gallery = ['exterior', 'reception', 'room', 'equipment'] as const;
+const practitioner = clinic.practitioner;
+---
+<Site {locale} {slug} {title} {description}>
+  {page === 'home' ? (
+    <section class="hero">
+      <div class="wrap hero-grid">
+        <div>
+          <p class="location">{clinic.address[locale][3]}</p>
+          <h1>{t.name}</h1>
+          <p class="tagline">{t.tagline}</p>
+          <p class="lede">{t.intro}</p>
+          <div class="actions">
+            <a class="button" href={whatsapp}>{t.whatsapp}</a>
+            <a class="button secondary" href={`tel:${clinic.telephone}`}>{t.call}</a>
+          </div>
+        </div>
+        <Photo src={clinic.images.exterior} label={t.photos.exterior} pending={t.photoPending} priority />
+      </div>
+    </section>
+  ) : (
+    <header class="page-heading">
+      <div class="wrap">
+        {page === 'treatment' && <a class="text-link" href={url(pagePath.treatments)}>← {t.pages.treatments}</a>}
+        <h1>{name}</h1>
+        {page === 'treatment' && therapy && <p class="lede">{therapy.label}</p>}
+      </div>
+    </header>
+  )}
+
+  {(page === 'home' || page === 'treatments') && (
+    <section class="section">
+      <div class="wrap">
+        {page === 'home' && <h2>{t.pages.treatments}</h2>}
+        <p class="lede">{t.treatmentsIntro}</p>
+        <ul class="treatment-list">
+          {treatmentIds.map(treatmentId => {
+            const item = treatments[locale][treatmentId];
+            return <li>
+              <a href={url(treatmentPath(treatmentId))}>
+                <div><strong>{item.name}</strong><span>{item.label}</span></div>
+                <span class="arrow" aria-hidden="true">↗</span>
+              </a>
+            </li>;
+          })}
+        </ul>
+      </div>
+    </section>
+  )}
+
+  {(page === 'home' || page === 'about') && (
+    <section class="section tinted">
+      <div class="wrap">
+        <div class="about-grid">
+          <div>
+            {page === 'home' && <h2>{t.pages.about}</h2>}
+            <p class="lede">{t.aboutIntro}</p>
+            {page === 'home' && <a class="text-link" href={url(pagePath.about)}>{t.moreAbout} <span aria-hidden="true">→</span></a>}
+          </div>
+          <article class="practitioner">
+            <Photo src={clinic.images.practitioner} label={t.photos.practitioner} pending={t.photoPending} />
+            <div>
+              <h2>{practitioner.verified && locale === 'en' ? practitioner.preferredName : practitioner.name[locale]}</h2>
+              <p>{practitioner.title[locale]}</p>
+              {practitioner.verified && locale === 'ta' && <p lang="en">MD, PhD</p>}
+              <strong>{t.experience(practitioner.years)}</strong>
+            </div>
+          </article>
+        </div>
+        <div class="values">
+          <article><h2>{t.visionTitle}</h2><p>{t.vision}</p></article>
+          <article><h2>{t.missionTitle}</h2><p>{t.mission}</p></article>
+        </div>
+      </div>
+    </section>
+  )}
+
+  {(page === 'home' || page === 'gallery') && (
+    <section class="section">
+      <div class="wrap">
+        <div class="section-header">
+          <div>{page === 'home' && <h2>{t.pages.gallery}</h2>}<p class="lede">{t.galleryIntro}</p></div>
+          {page === 'home' && <a class="text-link" href={url(pagePath.gallery)}>{t.viewGallery} <span aria-hidden="true">→</span></a>}
+        </div>
+        <div class="gallery-grid">
+          {gallery.slice(0, page === 'home' ? 3 : undefined).map(key =>
+            <Photo src={clinic.images[key]} label={t.photos[key]} pending={t.photoPending} />
+          )}
+        </div>
+      </div>
+    </section>
+  )}
+
+  {(page === 'home' || page === 'contact') && (
+    <section class:list={['section', { tinted: page === 'home' }]}>
+      <div class:list={['wrap', { 'appointment-grid': page === 'contact' }]}>
+        <div>
+          <h2>{t.visit}</h2>
+          <ContactDetails {locale} />
+          {page === 'home' && <a class="button" href={url(pagePath.contact)}>{t.appointment}</a>}
+        </div>
+        {page === 'contact' && <Enquiry {locale} />}
+      </div>
+    </section>
+  )}
+
+  {page === 'treatment' && therapy && (
+    <section class="section">
+      <div class="wrap treatment-grid">
+        <div class="prose">
+          {therapy.sections ? therapy.sections.map((body, index) =>
+            <section><h2>{t.treatmentSections[index]}</h2><p>{body}</p></section>
+          ) : <p class="notice">{t.pending}</p>}
+          <section>
+            <h2>{t.pages.disclaimer}</h2>
+            <p>{t.safety}</p>
+            <a class="text-link" href={url(pagePath.disclaimer)}>{t.pages.disclaimer}</a>
+          </section>
+          <a class="button" href={url(pagePath.contact)}>{t.appointment}</a>
+        </div>
+        <aside>
+          <Photo src={therapy.image} label={therapy.name} pending={t.photoPending} />
+          <h2>{t.related}</h2>
+          <ul class="link-list">
+            {treatmentIds.filter(other => other !== id).map(other =>
+              <li><a href={url(treatmentPath(other))}>{treatments[locale][other].name}</a></li>
+            )}
+          </ul>
+        </aside>
+      </div>
+    </section>
+  )}
+
+  {page === 'faqs' && (
+    <section class="section"><div class="wrap prose faq">
+      {t.faq.map(([question, answer]) => <details><summary>{question}</summary><p>{answer}</p></details>)}
+      <a class="button" href={url(pagePath.contact)}>{t.appointment}</a>
+    </div></section>
+  )}
+
+  {(page === 'privacy' || page === 'disclaimer') && (
+    <section class="section"><div class="wrap prose">
+      {page === 'privacy' ? t.privacy.map(paragraph => <p>{paragraph}</p>) : <p>{t.safety}</p>}
+      <a class="text-link" href={url(pagePath.contact)}>{t.pages.contact}</a>
+    </div></section>
+  )}
+</Site>

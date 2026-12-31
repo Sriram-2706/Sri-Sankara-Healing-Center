@@ -1,0 +1,15 @@
+---
+import { getRelativeLocaleUrl } from 'astro:i18n';
+const english = getRelativeLocaleUrl('en');
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Sri Sankara Natural Healing Center</title>
+    <meta name="robots" content="noindex, follow" />
+    <meta http-equiv="refresh" content={`0; url=${english}`} />
+  </head>
+  <body><a href={english}>Continue to Sri Sankara Natural Healing Center</a></body>
+</html>

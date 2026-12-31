@@ -1,0 +1,90 @@
+---
+import { getRelativeLocaleUrl } from 'astro:i18n';
+import { clinic } from '../config/clinic';
+import { copy, legal, navigation, pagePath, type Locale } from '../config/site';
+import Brand from '../components/Brand.astro';
+import '../styles/global.css';
+
+interface Props { locale: Locale; slug: string; title: string; description: string }
+const { locale, slug, title, description } = Astro.props;
+const t = copy[locale];
+const alternate = locale === 'en' ? 'ta' : 'en';
+const href = (path = '') => getRelativeLocaleUrl(locale, path);
+const absolute = (path: string) => Astro.site ? new URL(path, Astro.site).href : undefined;
+const canonical = absolute(href(slug));
+const business = {
+  '@context': 'https://schema.org', '@type': 'LocalBusiness',
+  name: clinic.name, telephone: clinic.telephone, url: absolute('/en/'),
+  address: {
+    '@type': 'PostalAddress', streetAddress: clinic.address.en.slice(0, 3).join(', '),
+    addressLocality: 'Chennai', addressRegion: 'Tamil Nadu', postalCode: clinic.postalCode, addressCountry: 'IN',
+  },
+  hasMap: clinic.maps, sameAs: [clinic.instagram],
+};
+---
+<!doctype html>
+<html lang={locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:locale" content={locale === 'ta' ? 'ta_IN' : 'en_IN'} />
+    <meta property="og:locale:alternate" content={alternate === 'ta' ? 'ta_IN' : 'en_IN'} />
+    {canonical && <meta property="og:url" content={canonical} />}
+    {clinic.images.exterior && absolute(clinic.images.exterior) && <meta property="og:image" content={absolute(clinic.images.exterior)} />}
+    {canonical && <link rel="canonical" href={canonical} />}
+    {Astro.site && ['en', 'ta', 'x-default'].map(lang =>
+      <link rel="alternate" hreflang={lang} href={absolute(getRelativeLocaleUrl(lang === 'ta' ? 'ta' : 'en', slug))} />
+    )}
+    <link rel="icon" href={clinic.images.logo || '/favicon.svg'} />
+    <script type="application/ld+json" set:html={JSON.stringify(business).replace(/</g, '\\u003c')} />
+  </head>
+  <body>
+    <a class="skip" href="#main">{t.skip}</a>
+    <header class="header">
+      <div class="wrap header-row">
+        <Brand name={t.name} href={href()} pending={t.logoPending} />
+        <nav class="desktop-nav" aria-label={t.nav}>
+          {navigation.slice(0, -1).map(page => <a href={href(pagePath[page])} aria-current={slug === pagePath[page] || (page === 'treatments' && slug.startsWith('treatments/')) ? 'page' : undefined}>{t.pages[page]}</a>)}
+        </nav>
+        <div class="header-actions">
+          <a class="language" lang={alternate} hreflang={alternate} href={getRelativeLocaleUrl(alternate, slug)}>{t.language}</a>
+          <a class="button header-appointment" href={href(pagePath.contact)}>{t.appointment}</a>
+        </div>
+        <details class="mobile-nav">
+          <summary>{t.menu}</summary>
+          <nav aria-label={t.nav}>
+            {navigation.map(page => <a href={href(pagePath[page])} aria-current={slug === pagePath[page] ? 'page' : undefined}>{t.pages[page]}</a>)}
+          </nav>
+        </details>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <div class="footer-grid">
+          <div><Brand name={t.name} href={href()} pending={t.logoPending} /><p>{t.tagline}</p></div>
+          <div>
+            <h2>{t.footer}</h2>
+            <ul>{[...navigation, ...legal].map(page => <li><a href={href(pagePath[page])}>{t.pages[page]}</a></li>)}</ul>
+          </div>
+          <div>
+            <h2>{t.visit}</h2>
+            <address>{clinic.address[locale].map(line => <span>{line}</span>)}</address>
+            <p><a href={`tel:${clinic.telephone}`}>{clinic.phone}</a><br /><a href={clinic.instagram}>{t.instagram}</a></p>
+          </div>
+          <div>
+            <h2>{t.hours}</h2>
+            {Object.entries(clinic.sessions).map(([key, session]) => <p>{t.session[key as keyof typeof t.session]} · {session.days.map(day => t.days[day]).join(', ')}<br />{session.hours}</p>)}
+            <p>{t.days[0]} · {t.closed}</p>
+          </div>
+        </div>
+        <small class="copyright">© {new Date().getFullYear()} {t.name}. {t.copyright}</small>
+      </div>
+    </footer>
+  </body>
+</html>

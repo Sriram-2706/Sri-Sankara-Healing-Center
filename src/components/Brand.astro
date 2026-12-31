@@ -1,0 +1,10 @@
+---
+import { clinic } from '../config/clinic';
+interface Props { name: string; href: string; pending: string }
+const { name, href, pending } = Astro.props;
+---
+<a class="brand" href={href}>
+  {clinic.images.logo ? <img src={clinic.images.logo} width="54" height="54" alt="" /> :
+    <span class="brand-placeholder" role="img" aria-label={pending} title={pending}>SS</span>}
+  <span>{name}</span>
+</a>
