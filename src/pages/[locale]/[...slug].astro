@@ -27,13 +27,12 @@ const therapy = id ? treatments[locale][id] : undefined;
 const name = page === 'treatment' ? therapy?.name ?? t.pages.treatments : t.pages[page];
 const title = page === 'home' ? `${t.name} | ${locale === 'en' ? 'Madipakkam, Chennai' : 'மடிப்பாக்கம், சென்னை'}` : `${name} | ${t.name}`;
 const description = {
-  home: t.intro, about: t.aboutIntro, treatments: t.treatmentsIntro, gallery: t.galleryIntro,
+  home: t.intro, about: t.aboutIntro, treatments: t.treatmentsIntro, gallery: clinic.images.exterior ? t.galleryIntro : t.exteriorPending,
   faqs: t.faq[0][1], contact: t.enquiryNote + ' ' + clinic.address[locale].at(-2),
   privacy: t.privacy[0], disclaimer: t.safety,
   treatment: therapy ? `${therapy.name} · ${therapy.label} · ${clinic.address[locale].at(-2)}` : t.treatmentsIntro,
 }[page];
 const url = (path: string) => getRelativeLocaleUrl(locale, path);
-const gallery = ['exterior', 'reception', 'room', 'equipment'] as const;
 const practitioner = clinic.practitioner;
 ---
 <Site {locale} {slug} {title} {description}>
@@ -93,7 +92,6 @@ const practitioner = clinic.practitioner;
             {page === 'home' && <a class="text-link" href={url(pagePath.about)}>{t.moreAbout} <span aria-hidden="true">→</span></a>}
           </div>
           <article class="practitioner">
-            <Photo src={clinic.images.practitioner} label={t.photos.practitioner} pending={t.photoPending} />
             <div>
               <h2>{practitioner.verified && locale === 'en' ? practitioner.preferredName : practitioner.name[locale]}</h2>
               <p>{practitioner.title[locale]}</p>
@@ -114,13 +112,11 @@ const practitioner = clinic.practitioner;
     <section class="section">
       <div class="wrap">
         <div class="section-header">
-          <div>{page === 'home' && <h2>{t.pages.gallery}</h2>}<p class="lede">{t.galleryIntro}</p></div>
+          <div>{page === 'home' && <h2>{t.pages.gallery}</h2>}<p class="lede">{clinic.images.exterior ? t.galleryIntro : t.exteriorPending}</p></div>
           {page === 'home' && <a class="text-link" href={url(pagePath.gallery)}>{t.viewGallery} <span aria-hidden="true">→</span></a>}
         </div>
         <div class="gallery-grid">
-          {gallery.slice(0, page === 'home' ? 3 : undefined).map(key =>
-            <Photo src={clinic.images[key]} label={t.photos[key]} pending={t.photoPending} />
-          )}
+          <Photo src={clinic.images.exterior} label={t.photos.exterior} pending={t.photoPending} />
         </div>
       </div>
     </section>
@@ -154,7 +150,6 @@ const practitioner = clinic.practitioner;
           <a class="button" href={url(pagePath.contact)}>{t.appointment}</a>
         </div>
         <aside>
-          <Photo src={therapy.image} label={therapy.name} pending={t.photoPending} />
           <h2>{t.related}</h2>
           <ul class="link-list">
             {treatmentIds.filter(other => other !== id).map(other =>

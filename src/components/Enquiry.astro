@@ -6,10 +6,10 @@ const { locale } = Astro.props as { locale: Locale };
 const t = copy[locale];
 ---
 <form id="enquiry" class="enquiry" data-destination={whatsapp} data-greeting={t.message.greeting}
-  data-closing={t.message.closing} data-invalid={t.form.invalidDate}>
+  data-closing={t.message.closing} data-invalid={t.form.invalidDate} data-invalid-name={t.invalidName}>
   <p id="enquiry-note">{t.enquiryNote}</p>
   <div class="form-grid">
-    <label>{t.form.name}<input name="patient" required pattern=".*\S.*" maxlength="100" autocomplete="name" /></label>
+    <label>{t.form.name}<input name="patient" required maxlength="100" autocomplete="name" /></label>
     <label>{t.form.treatment}<select name="treatment">
       <option value="">{t.form.unsure}</option>
       {treatmentIds.map(id => <option value={id}>{treatments[locale][id].name}</option>)}
@@ -47,6 +47,9 @@ const t = copy[locale];
   }
 
   if (form && date && session && patient && treatment && submit && error) {
+    const validateName = () => {
+      patient.setCustomValidity(patient.value && !patient.value.trim() ? form.dataset.invalidName ?? '' : '');
+    };
     const updateAvailability = () => {
       date.min = clinicToday();
       const weekday = new Date(date.value + 'T00:00:00Z').getUTCDay();
@@ -63,10 +66,12 @@ const t = copy[locale];
     };
 
     updateAvailability();
+    patient.addEventListener('input', validateName);
     date.addEventListener('input', updateAvailability);
     date.addEventListener('focus', updateAvailability);
     form.addEventListener('submit', event => {
       event.preventDefault();
+      validateName();
       updateAvailability();
       if (!form.reportValidity()) return;
 
